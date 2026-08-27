@@ -2,7 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+    <!--
+      Fixed layout width (not device-width): every phone gets the exact same
+      420 CSS-pixel layout, auto-scaled by the browser to fit its actual
+      screen. Combined with the fixed-width wrapper in App.tsx, desktop shows
+      the same narrow column instead of stretching full-width.
+    -->
+    <meta name="viewport" content="width=420, initial-scale=1.0, maximum-scale=1.0" />
     <meta name="description" content="Halfsies — a photo booth for two, one exposure at a time." />
     <meta name="theme-color" content="#2A1512" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

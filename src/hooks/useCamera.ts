@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 
+// Classic 35mm "landscape" film ratio -- fits the theme, and close to how
+// the frame slots actually render. Phones default to wildly different
+// native camera aspect ratios (portrait, square, 16:9...), so every capture
+// is center-cropped to this same ratio before upload -- otherwise whichever
+// phone has a narrower/taller native stream ends up looking "zoomed in"
+// once CSS object-fit:cover has to crop far more of it to fill the slot.
+const TARGET_ASPECT_RATIO = 3 / 2
+
 interface UseCameraResult {
   videoRef: React.RefObject<HTMLVideoElement | null>
   ready: boolean
@@ -17,7 +25,7 @@ export function useCamera(facingMode: 'user' | 'environment' = 'user'): UseCamer
     let cancelled = false
 
     navigator.mediaDevices
-      .getUserMedia({ video: { facingMode }, audio: false })
+      .getUserMedia({ video: { facingMode, aspectRatio: { ideal: TARGET_ASPECT_RATIO } }, audio: false })
       .then((stream) => {
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop())
@@ -41,12 +49,29 @@ export function useCamera(facingMode: 'user' | 'environment' = 'user'): UseCamer
     const video = videoRef.current
     if (!video || !video.videoWidth) return null
 
+    const { videoWidth, videoHeight } = video
+    const sourceRatio = videoWidth / videoHeight
+
+    // Center-crop to TARGET_ASPECT_RATIO regardless of the device's native
+    // stream shape, so every captured photo has the same proportions.
+    let sx = 0
+    let sy = 0
+    let sWidth = videoWidth
+    let sHeight = videoHeight
+    if (sourceRatio > TARGET_ASPECT_RATIO) {
+      sWidth = videoHeight * TARGET_ASPECT_RATIO
+      sx = (videoWidth - sWidth) / 2
+    } else {
+      sHeight = videoWidth / TARGET_ASPECT_RATIO
+      sy = (videoHeight - sHeight) / 2
+    }
+
     const canvas = document.createElement('canvas')
-    canvas.width = video.videoWidth
-    canvas.height = video.videoHeight
+    canvas.width = sWidth
+    canvas.height = sHeight
     const ctx = canvas.getContext('2d')
     if (!ctx) return null
-    ctx.drawImage(video, 0, 0)
+    ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, sWidth, sHeight)
 
     return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/jpeg', 0.9))
   }
