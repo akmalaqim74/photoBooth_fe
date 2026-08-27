@@ -67,7 +67,7 @@ export function FilmFrame({
       style={{
         display: 'flex',
         minWidth: 0,
-        height: 112,
+        height: 170,
         position: 'relative',
         background: P.backdrop,
         overflow: 'hidden',
