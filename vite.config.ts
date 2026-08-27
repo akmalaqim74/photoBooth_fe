@@ -4,17 +4,22 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig({
+  server: {
+    // Cloudflare quick tunnels assign a random *.trycloudflare.com hostname
+    // each run -- Vite's Host-header check would otherwise 403 it.
+    allowedHosts: true,
+  },
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'My App',
-        short_name: 'My App',
-        description: 'My App',
-        theme_color: '#2563eb',
-        background_color: '#ffffff',
+        name: 'Halfsies',
+        short_name: 'Halfsies',
+        description: 'A photo booth for two, one exposure at a time.',
+        theme_color: '#2A1512',
+        background_color: '#1A0E0C',
         display: 'standalone',
         start_url: '/',
         icons: [

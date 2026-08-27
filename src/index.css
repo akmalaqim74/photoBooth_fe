@@ -5,8 +5,17 @@
 }
 
 :root {
-  color-scheme: light dark;
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: dark;
+  --ink: #2a1512;
+  --oxblood: #6b1d24;
+  --oxblood-dark: #4a151b;
+  --brass: #c08a2e;
+  --brass-light: #e8b65a;
+  --cream: #f0e3c8;
+  --bg-top: #2a1512;
+  --bg-bottom: #140a09;
+
+  font-family: 'Archivo', system-ui, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -14,6 +23,15 @@
 body {
   margin: 0;
   min-height: 100svh;
+  background: linear-gradient(180deg, var(--bg-top), var(--bg-bottom) 70%, #140a09);
+  color: var(--cream);
+}
+
+h1,
+h2,
+h3 {
+  font-family: 'Bodoni Moda', serif;
+  margin: 0;
 }
 
 #root {
