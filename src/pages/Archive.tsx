@@ -4,11 +4,30 @@ import { useSessionStore } from '../state/session'
 import { archiveApi } from '../api/archive.api'
 import { renderStripImage } from '../lib/renderStrip'
 import { downloadBlob } from '../lib/downloadBlob'
-import { LOOKS_METADATA, type ValidLook } from '../constants/theme'
+import type { ValidLook, ValidPaper, ValidStickerSet } from '../constants/theme'
+import { FilmFrame } from '../components/FilmFrame'
+import { FilmTray } from '../components/FilmTray'
 import { ErrorScreen, ErrorText, LoadingScreen, TabBar } from '../components/ui'
 import type { ArchiveMonthOverview } from '../types/domain'
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+// The drawer tiles are real FilmTray/FilmFrame strips shrunk to fit the
+// month grid, not a reinterpretation -- same paper colour, sprockets, seam
+// blends and look filter as the full-size Strip screen. FilmFrame is
+// authored for a fixed ~270px-wide column (matches Strip.tsx), so the tile
+// renders it at full size and scales the whole thing down with a CSS
+// transform. The app shell is a fixed 420px width (see index.html), so this
+// math is exact rather than a responsive guess.
+const COLUMNS = 4
+const GRID_GAP = 8
+const SHELL_WIDTH = 420
+const OUTER_PADDING = 20
+const AUTHORED_WIDTH = 270
+const AUTHORED_HEIGHT = 552
+const CELL_WIDTH = (SHELL_WIDTH - OUTER_PADDING * 2 - GRID_GAP * (COLUMNS - 1)) / COLUMNS
+const STRIP_SCALE = CELL_WIDTH / AUTHORED_WIDTH
+const CELL_HEIGHT = AUTHORED_HEIGHT * STRIP_SCALE
 
 const statusColor = (status: string): string => {
   if (status === 'complete') return '#E8B65A'
@@ -47,8 +66,7 @@ function Archive() {
     setYear(y)
   }
 
-  const shareDay = async (e: React.MouseEvent, date: string, rollId: string) => {
-    e.stopPropagation()
+  const shareDay = async (date: string, rollId: string) => {
     if (!token || sharingDate) return
     setSharingDate(date)
     setShareError(null)
@@ -96,70 +114,61 @@ function Archive() {
 
       {shareError && <div style={{ marginTop: 8 }}><ErrorText>{shareError}</ErrorText></div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8, marginTop: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${COLUMNS},1fr)`, gap: GRID_GAP, marginTop: 20 }}>
         {data.days.map((d) => {
-          const filter = d.look ? (LOOKS_METADATA[d.look as ValidLook]?.filter ?? 'none') : 'none'
           const hasAnyPhoto = d.frames.some((f) => f.user_a_photo_url || f.user_b_photo_url)
+          const navigateToDay = () => d.roll_id && navigate(`/strip?roll=${d.roll_id}`)
           return (
-            <button
+            <div
               key={d.date}
-              onClick={() => d.roll_id && navigate(`/strip?roll=${d.roll_id}`)}
-              disabled={!d.roll_id}
               style={{
                 position: 'relative',
-                aspectRatio: '1 / 1',
+                width: CELL_WIDTH,
+                height: CELL_HEIGHT,
                 background: '#150B09',
                 border: `1px solid ${d.status === 'complete' ? 'rgba(232,182,90,.5)' : 'rgba(240,227,200,.1)'}`,
                 borderRadius: 4,
                 overflow: 'hidden',
-                padding: 0,
-                cursor: d.roll_id ? 'pointer' : 'default',
               }}
             >
               {hasAnyPhoto ? (
-                <div
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 1fr',
-                    gridTemplateRows: '1fr 1fr',
-                    gap: 1,
-                    background: '#0C0605',
-                    filter,
-                  }}
-                >
-                  {d.frames.map((f) => (
-                    <div key={f.slot_index} style={{ position: 'relative', overflow: 'hidden' }}>
-                      {f.user_a_photo_url ? (
-                        <img
-                          src={f.user_a_photo_url}
-                          alt=""
-                          style={{ position: 'absolute', left: 0, top: 0, width: '50%', height: '100%', objectFit: 'cover' }}
-                        />
-                      ) : (
-                        <div style={{ position: 'absolute', left: 0, top: 0, width: '50%', height: '100%', background: 'rgba(240,227,200,.04)' }} />
-                      )}
-                      {f.user_b_photo_url ? (
-                        <img
-                          src={f.user_b_photo_url}
-                          alt=""
-                          style={{ position: 'absolute', right: 0, top: 0, width: '50%', height: '100%', objectFit: 'cover' }}
-                        />
-                      ) : (
-                        <div style={{ position: 'absolute', right: 0, top: 0, width: '50%', height: '100%', background: 'rgba(240,227,200,.04)' }} />
-                      )}
-                    </div>
-                  ))}
+                <div style={{ width: AUTHORED_WIDTH, transform: `scale(${STRIP_SCALE})`, transformOrigin: 'top left' }}>
+                  <FilmTray
+                    paper={(d.paper as ValidPaper) ?? 'Blush'}
+                    footerLeft=""
+                    footerRight={d.roll_number ? `roll ${d.roll_number}` : ''}
+                  >
+                    {d.frames.map((f, i) => (
+                      <FilmFrame
+                        key={f.slot_index}
+                        label={f.label}
+                        myPhotoUrl={f.user_a_photo_url}
+                        partnerPhotoUrl={f.user_b_photo_url}
+                        hasMyPhoto={Boolean(f.user_a_photo_url)}
+                        hasPartnerPhoto={Boolean(f.user_b_photo_url)}
+                        mineOnLeft
+                        look={(d.look as ValidLook) ?? 'Natural'}
+                        paper={(d.paper as ValidPaper) ?? 'Blush'}
+                        stickerSet={(d.sticker_set as ValidStickerSet) ?? 'Love'}
+                        stickerIndex={i}
+                        onClick={navigateToDay}
+                      />
+                    ))}
+                  </FilmTray>
                 </div>
               ) : (
-                <div
+                <button
+                  onClick={navigateToDay}
+                  disabled={!d.roll_id}
                   style={{
                     position: 'absolute',
                     inset: 0,
+                    border: 0,
+                    padding: 0,
                     display: 'grid',
                     placeItems: 'center',
                     background: d.status === 'missed' ? 'rgba(240,227,200,.03)' : 'transparent',
+                    cursor: d.roll_id ? 'pointer' : 'default',
                   }}
                 />
               )}
@@ -167,11 +176,15 @@ function Archive() {
               <div
                 style={{
                   position: 'absolute',
-                  top: 4,
-                  left: 5,
-                  font: "700 9.5px Archivo",
+                  top: 3,
+                  left: 4,
+                  padding: '1px 4px',
+                  borderRadius: 3,
+                  background: hasAnyPhoto ? 'rgba(18,8,7,.55)' : 'transparent',
+                  font: "700 9px Archivo",
                   color: hasAnyPhoto ? '#F0E3C8' : 'rgba(240,227,200,.4)',
-                  textShadow: hasAnyPhoto ? '0 1px 3px rgba(0,0,0,.7)' : 'none',
+                  pointerEvents: 'none',
+                  zIndex: 10,
                 }}
               >
                 {d.day_number}
@@ -181,41 +194,46 @@ function Archive() {
                 <div
                   style={{
                     position: 'absolute',
-                    bottom: 5,
-                    left: 5,
+                    bottom: 4,
+                    left: 4,
                     width: 6,
                     height: 6,
                     borderRadius: '50%',
                     background: statusColor(d.status),
                     boxShadow: d.status === 'complete' ? '0 0 4px rgba(232,182,90,.8)' : 'none',
+                    pointerEvents: 'none',
+                    zIndex: 10,
                   }}
                 />
               )}
 
               {d.roll_id && (
-                <div
-                  onClick={(e) => shareDay(e, d.date, d.roll_id!)}
-                  role="button"
+                <button
+                  type="button"
+                  onClick={() => shareDay(d.date, d.roll_id!)}
                   style={{
                     position: 'absolute',
-                    bottom: 4,
-                    right: 4,
-                    width: 22,
-                    height: 22,
+                    bottom: 3,
+                    right: 3,
+                    width: 20,
+                    height: 20,
                     borderRadius: 4,
-                    background: 'rgba(18,8,7,.75)',
+                    border: 0,
+                    background: 'rgba(18,8,7,.7)',
                     backdropFilter: 'blur(4px)',
                     display: 'grid',
                     placeItems: 'center',
-                    fontSize: 11,
+                    fontSize: 10,
                     color: '#F0E3C8',
                     opacity: sharingDate === d.date ? 0.6 : 1,
+                    zIndex: 10,
+                    cursor: 'pointer',
                   }}
                 >
                   {sharingDate === d.date ? '…' : '↗'}
-                </div>
+                </button>
               )}
-            </button>
+            </div>
           )
         })}
       </div>

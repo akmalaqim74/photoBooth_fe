@@ -78,6 +78,8 @@ export interface ArchiveDayItem {
   status: 'complete' | 'half' | 'missed' | 'empty'
   completed_frames_count: number
   look: string | null
+  paper: string | null
+  sticker_set: string | null
   is_kept_for_zine: boolean
   thumbnail_url: string | null
   frames: ArchiveDayFrame[]

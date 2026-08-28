@@ -15,8 +15,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'Halfsies',
-        short_name: 'Halfsies',
+        name: 'Streak Booth',
+        short_name: 'Streak Booth',
         description: 'A photo booth for two, one exposure at a time.',
         theme_color: '#2A1512',
         background_color: '#1A0E0C',
