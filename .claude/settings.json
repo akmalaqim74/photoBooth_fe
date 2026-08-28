@@ -1,7 +1,15 @@
 {
   "permissions": {
     "allow": [
-      "Bash(rm -f /tmp/token_a.txt /tmp/token_b.txt)"
+      "Bash(rm -f /tmp/token_a.txt /tmp/token_b.txt)",
+      "Bash(node verify-shoot-together.js)",
+      "Bash(node -e ' *)",
+      "Bash(git -C \"/Users/user/Documents/Akmal workspace/yorozuya_be\" status)",
+      "Bash(git -C \"/Users/user/Documents/Akmal workspace/yorozuya_be\" diff --stat HEAD)",
+      "Bash(git -C \"/Users/user/Documents/Akmal workspace/yorozuya_be\" log --oneline -15)",
+      "Bash(git -C \"/Users/user/Documents/Akmal workspace/yorozuya_be\" log -1 --format=\"%H %ci\" -- src/services/together.service.ts)",
+      "Bash(git -C \"/Users/user/Documents/Akmal workspace/streak_booth\" diff .claude/settings.json)",
+      "Bash(ssh -o StrictHostKeyChecking=no -o ConnectTimeout=8 -i \"/Users/user/Downloads/anyAPIServer.pem\" ubuntu@43.217.51.98 \"grep SUPABASE_URL ~/yorozuya_be/.env; echo '---running image tag---'; sudo docker inspect yorozuya_be --format '{{.Config.Image}}'; echo '---current repo HEAD on server---'; cd ~/yorozuya_be && git log -1 --oneline; echo '---health---'; curl -s http://localhost:3000/health-check\")"
     ],
     "additionalDirectories": [
       "/Users/user/Documents/Akmal workspace/yorozuya_be/src/controllers",
