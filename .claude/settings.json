@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(rm -f /tmp/token_a.txt /tmp/token_b.txt)"
+    ],
+    "additionalDirectories": [
+      "/Users/user/Documents/Akmal workspace/yorozuya_be/src/controllers",
+      "/Users/user/Documents/Akmal workspace/yorozuya_be/src/routes",
+      "/private/tmp"
+    ]
+  }
+}

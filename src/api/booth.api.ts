@@ -15,6 +15,12 @@ export interface ShootResult {
   my_photo_url: string
 }
 
+export interface TogetherInviteResult {
+  id: string
+  slot_index: number
+  expires_at: string
+}
+
 export const boothApi = {
   today: (token: string) => apiClient.get<TodayRollState>('/booth/today', { headers: authHeader(token) }),
 
@@ -26,6 +32,21 @@ export const boothApi = {
     form.append('photo', photo, 'exposure.jpg')
     return apiClient.post<ShootResult>(`/booth/exposure/${slotIndex}/shoot`, form, { headers: authHeader(token) })
   },
+
+  shootTogether: (token: string, slotIndex: number, photo: Blob) => {
+    const form = new FormData()
+    form.append('photo', photo, 'exposure.jpg')
+    return apiClient.post<ShootResult>(`/booth/exposure/${slotIndex}/shoot-together`, form, { headers: authHeader(token) })
+  },
+
+  sendTogetherInvite: (token: string, slotIndex: number) =>
+    apiClient.post<TogetherInviteResult>('/booth/together/invite', { slot_index: slotIndex }, { headers: authHeader(token) }),
+
+  respondTogetherInvite: (token: string, accept: boolean) =>
+    apiClient.post<void>('/booth/together/respond', { accept }, { headers: authHeader(token) }),
+
+  cancelTogetherInvite: (token: string) =>
+    apiClient.post<void>('/booth/together/cancel', {}, { headers: authHeader(token) }),
 
   strip: (token: string, rollId?: string) =>
     apiClient.get<DispensedStrip>(`/booth/strip${rollId ? `?roll_id=${rollId}` : ''}`, { headers: authHeader(token) }),

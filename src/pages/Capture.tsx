@@ -13,6 +13,7 @@ function Capture() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const slotIndex = Number(params.get('slot') ?? '0')
+  const isTogether = params.get('together') === '1'
   const { token, user } = useSessionStore()
   // Seat A's box is always first (top), seat B's always second (bottom) --
   // fixed regardless of who's shooting, matching the same rule applied on
@@ -81,7 +82,9 @@ function Capture() {
     setPhase('uploading')
     setError(null)
     try {
-      const result = await boothApi.shoot(token, slotIndex, blob)
+      const result = isTogether
+        ? await boothApi.shootTogether(token, slotIndex, blob)
+        : await boothApi.shoot(token, slotIndex, blob)
       navigate(result.status === 'completed' || result.is_roll_dispensed ? '/strip' : '/waiting')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not upload the photo. Try again.')
@@ -109,7 +112,7 @@ function Capture() {
         <img src={previewUrl} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
       )}
       <div style={{ position: 'absolute', bottom: 8, left: 8, font: "700 8.5px Archivo", letterSpacing: '.18em', textTransform: 'uppercase', color: '#2A1512', background: '#E8B65A', padding: '3px 6px', borderRadius: 2 }}>
-        your seat
+        {isTogether ? 'both of you' : 'your seat'}
       </div>
       {!ready && !cameraError && (
         <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 12, color: 'rgba(240,227,200,.6)', animation: 'waitPulse 2.4s ease-in-out infinite' }}>
@@ -211,7 +214,7 @@ function Capture() {
             {exposure?.label ?? '…'} exposure
           </div>
           <div style={{ font: "600 9.5px Archivo", letterSpacing: '.18em', textTransform: 'uppercase', color: '#E8B65A', marginTop: 5 }}>
-            {exposure?.closes_in}
+            {isTogether ? 'shooting together' : exposure?.closes_in}
           </div>
         </div>
         <div style={{ width: 44 }} />
@@ -219,7 +222,9 @@ function Capture() {
 
       <div style={{ position: 'relative', margin: '20px 24px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <BulbRow />
-        {mineOnTop ? (
+        {isTogether ? (
+          myBox
+        ) : mineOnTop ? (
           <>
             {myBox}
             {theirBox}
