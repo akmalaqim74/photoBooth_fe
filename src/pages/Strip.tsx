@@ -8,18 +8,8 @@ import { FilmFrame } from '../components/FilmFrame'
 import { FilmTray } from '../components/FilmTray'
 import { ErrorText, IconButton, LoadingScreen } from '../components/ui'
 import { renderStripImage } from '../lib/renderStrip'
+import { downloadBlob } from '../lib/downloadBlob'
 import type { DispensedStrip } from '../types/domain'
-
-const downloadBlob = (blob: Blob, filename: string): void => {
-  const objectUrl = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = objectUrl
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(objectUrl)
-}
 
 function Strip() {
   const navigate = useNavigate()

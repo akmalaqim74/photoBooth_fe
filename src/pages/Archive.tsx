@@ -2,16 +2,19 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSessionStore } from '../state/session'
 import { archiveApi } from '../api/archive.api'
-import { ErrorScreen, IconButton, LoadingScreen, TabBar } from '../components/ui'
+import { renderStripImage } from '../lib/renderStrip'
+import { downloadBlob } from '../lib/downloadBlob'
+import { LOOKS_METADATA, type ValidLook } from '../constants/theme'
+import { ErrorScreen, ErrorText, LoadingScreen, TabBar } from '../components/ui'
 import type { ArchiveMonthOverview } from '../types/domain'
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
-const dayColor = (status: string): string => {
-  if (status === 'complete') return '#A9743F'
+const statusColor = (status: string): string => {
+  if (status === 'complete') return '#E8B65A'
   if (status === 'half') return '#8E7A5A'
-  if (status === 'missed') return 'rgba(240,227,200,.16)'
-  return 'rgba(240,227,200,.08)'
+  if (status === 'missed') return 'rgba(240,227,200,.3)'
+  return 'transparent'
 }
 
 function Archive() {
@@ -22,6 +25,8 @@ function Archive() {
   const [month, setMonth] = useState(now.getMonth() + 1)
   const [data, setData] = useState<ArchiveMonthOverview | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [sharingDate, setSharingDate] = useState<string | null>(null)
+  const [shareError, setShareError] = useState<string | null>(null)
 
   const load = useCallback(() => {
     if (!token) return
@@ -42,6 +47,29 @@ function Archive() {
     setYear(y)
   }
 
+  const shareDay = async (e: React.MouseEvent, date: string, rollId: string) => {
+    e.stopPropagation()
+    if (!token || sharingDate) return
+    setSharingDate(date)
+    setShareError(null)
+    try {
+      const strip = await archiveApi.stripDetails(token, rollId)
+      const blob = await renderStripImage(strip)
+      const file = new File([blob], `halfsies-roll-${strip.roll_number}.png`, { type: 'image/png' })
+
+      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Halfsies', text: `${strip.couple_name} · roll ${strip.roll_number}` })
+      } else {
+        downloadBlob(blob, `halfsies-roll-${strip.roll_number}.png`)
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return
+      setShareError('Could not share that strip. Try again.')
+    } finally {
+      setSharingDate(null)
+    }
+  }
+
   if (error) return <ErrorScreen message={error} onRetry={load} />
   if (!data) return <LoadingScreen label="Loading the drawer…" />
 
@@ -55,8 +83,8 @@ function Archive() {
           </h2>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <IconButton onClick={() => shiftMonth(-1)} style={{ width: 44, height: 44 }}>‹</IconButton>
-          <IconButton onClick={() => shiftMonth(1)} style={{ width: 44, height: 44 }}>›</IconButton>
+          <button onClick={() => shiftMonth(-1)} style={navBtn}>‹</button>
+          <button onClick={() => shiftMonth(1)} style={navBtn}>›</button>
         </div>
       </div>
 
@@ -66,43 +94,120 @@ function Archive() {
         <span>{data.total_missed} missed</span>
       </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10, marginTop: 20 }}>
-            {data.days.map((d) => (
-              <button
-                key={d.date}
-                onClick={() => d.roll_id && navigate(`/strip?roll=${d.roll_id}`)}
-                disabled={!d.roll_id}
+      {shareError && <div style={{ marginTop: 8 }}><ErrorText>{shareError}</ErrorText></div>}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8, marginTop: 20 }}>
+        {data.days.map((d) => {
+          const filter = d.look ? (LOOKS_METADATA[d.look as ValidLook]?.filter ?? 'none') : 'none'
+          return (
+            <button
+              key={d.date}
+              onClick={() => d.roll_id && navigate(`/strip?roll=${d.roll_id}`)}
+              disabled={!d.roll_id}
+              style={{
+                position: 'relative',
+                aspectRatio: '1 / 1',
+                background: '#150B09',
+                border: `1px solid ${d.status === 'complete' ? 'rgba(232,182,90,.5)' : 'rgba(240,227,200,.1)'}`,
+                borderRadius: 4,
+                overflow: 'hidden',
+                padding: 0,
+                cursor: d.roll_id ? 'pointer' : 'default',
+              }}
+            >
+              {d.thumbnail_url ? (
+                <img src={d.thumbnail_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', filter }} />
+              ) : (
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    display: 'grid',
+                    placeItems: 'center',
+                    background: d.status === 'missed' ? 'rgba(240,227,200,.03)' : 'transparent',
+                  }}
+                />
+              )}
+
+              <div
                 style={{
-                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, background: 'transparent',
-                  border: `1px solid rgba(240,227,200,${d.status === 'complete' ? '.22' : '.08'})`,
-                  borderRadius: 3, padding: '7px 6px', cursor: d.roll_id ? 'pointer' : 'default',
+                  position: 'absolute',
+                  top: 4,
+                  left: 5,
+                  font: "700 9.5px Archivo",
+                  color: d.thumbnail_url ? '#F0E3C8' : 'rgba(240,227,200,.4)',
+                  textShadow: d.thumbnail_url ? '0 1px 3px rgba(0,0,0,.7)' : 'none',
                 }}
               >
-                <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  {[0, 1, 2, 3].map((i) => (
-                    <div key={i} style={{ height: 7, background: d.completed_frames_count > i ? dayColor(d.status) : 'rgba(240,227,200,.08)' }} />
-                  ))}
-                </div>
-                <div style={{ font: "600 9px Archivo", letterSpacing: '.1em', color: `rgba(240,227,200,${d.status === 'complete' ? '.6' : '.3'})` }}>
-                  {d.day_number}
-                </div>
-              </button>
-            ))}
-          </div>
+                {d.day_number}
+              </div>
 
-          <div style={{ marginTop: 22, border: '1px solid rgba(192,138,46,.4)', borderRadius: 4, padding: 16, background: 'rgba(192,138,46,.08)' }}>
-            <div style={{ font: "700 9.5px Archivo", letterSpacing: '.2em', textTransform: 'uppercase', color: '#E8B65A' }}>Print run</div>
-            <div style={{ fontSize: 13, lineHeight: 1.5, marginTop: 9, color: 'rgba(240,227,200,.7)' }}>
-              Thirty strips fill one bound roll. You're {data.print_run_current} in — we'll press the physical copy at {data.print_run_target}.
-            </div>
-            <div style={{ height: 3, background: 'rgba(240,227,200,.15)', marginTop: 14, overflow: 'hidden' }}>
-              <div style={{ width: `${Math.min(100, (data.print_run_current / data.print_run_target) * 100)}%`, height: '100%', background: '#E8B65A' }} />
-            </div>
-          </div>
+              {d.status !== 'empty' && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    bottom: 5,
+                    left: 5,
+                    width: 6,
+                    height: 6,
+                    borderRadius: '50%',
+                    background: statusColor(d.status),
+                    boxShadow: d.status === 'complete' ? '0 0 4px rgba(232,182,90,.8)' : 'none',
+                  }}
+                />
+              )}
+
+              {d.roll_id && (
+                <div
+                  onClick={(e) => shareDay(e, d.date, d.roll_id!)}
+                  role="button"
+                  style={{
+                    position: 'absolute',
+                    bottom: 4,
+                    right: 4,
+                    width: 22,
+                    height: 22,
+                    borderRadius: 4,
+                    background: 'rgba(18,8,7,.75)',
+                    backdropFilter: 'blur(4px)',
+                    display: 'grid',
+                    placeItems: 'center',
+                    fontSize: 11,
+                    color: '#F0E3C8',
+                    opacity: sharingDate === d.date ? 0.6 : 1,
+                  }}
+                >
+                  {sharingDate === d.date ? '…' : '↗'}
+                </div>
+              )}
+            </button>
+          )
+        })}
+      </div>
+
+      <div style={{ marginTop: 22, border: '1px solid rgba(192,138,46,.4)', borderRadius: 4, padding: 16, background: 'rgba(192,138,46,.08)' }}>
+        <div style={{ font: "700 9.5px Archivo", letterSpacing: '.2em', textTransform: 'uppercase', color: '#E8B65A' }}>Print run</div>
+        <div style={{ fontSize: 13, lineHeight: 1.5, marginTop: 9, color: 'rgba(240,227,200,.7)' }}>
+          Thirty strips fill one bound roll. You're {data.print_run_current} in — we'll press the physical copy at {data.print_run_target}.
+        </div>
+        <div style={{ height: 3, background: 'rgba(240,227,200,.15)', marginTop: 14, overflow: 'hidden' }}>
+          <div style={{ width: `${Math.min(100, (data.print_run_current / data.print_run_target) * 100)}%`, height: '100%', background: '#E8B65A' }} />
+        </div>
+      </div>
 
       <TabBar active="archive" onNavigate={(tab) => navigate(`/${tab}`)} />
     </div>
   )
+}
+
+const navBtn: React.CSSProperties = {
+  width: 44,
+  height: 44,
+  borderRadius: 3,
+  border: '1px solid rgba(240,227,200,.25)',
+  background: 'transparent',
+  color: '#F0E3C8',
+  cursor: 'pointer',
 }
 
 export default Archive
