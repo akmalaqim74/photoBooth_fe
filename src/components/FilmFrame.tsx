@@ -17,6 +17,12 @@ interface FilmFrameProps {
   partnerPhotoUrl: string | null
   hasMyPhoto: boolean
   hasPartnerPhoto: boolean
+  /** Whether the viewer's own photo renders on the left. Seat A is always on
+   * the left and seat B always on the right, on every screen, regardless of
+   * who's currently logged in -- so this should be `viewer's own seat === 'A'`,
+   * not just `true`. A fixed strip shouldn't rearrange itself depending on
+   * who's looking at it. */
+  mineOnLeft: boolean
   isLive?: boolean
   look: ValidLook
   paper: ValidPaper
@@ -32,6 +38,7 @@ export function FilmFrame({
   partnerPhotoUrl,
   hasMyPhoto,
   hasPartnerPhoto,
+  mineOnLeft,
   isLive,
   look,
   paper,
@@ -108,8 +115,17 @@ export function FilmFrame({
         textAlign: 'left',
       }}
     >
-      <Half photo={myPhotoUrl} has={hasMyPhoto} placeholder={isLive ? 'your seat' : '—'} />
-      <Half photo={partnerPhotoUrl} has={hasPartnerPhoto} placeholder="waiting" />
+      {mineOnLeft ? (
+        <>
+          <Half photo={myPhotoUrl} has={hasMyPhoto} placeholder={isLive ? 'your seat' : '—'} />
+          <Half photo={partnerPhotoUrl} has={hasPartnerPhoto} placeholder="waiting" />
+        </>
+      ) : (
+        <>
+          <Half photo={partnerPhotoUrl} has={hasPartnerPhoto} placeholder="waiting" />
+          <Half photo={myPhotoUrl} has={hasMyPhoto} placeholder={isLive ? 'your seat' : '—'} />
+        </>
+      )}
 
       {/* Seam: dark blend suggesting where the two halves are joined, a
           scattered pair of sticker doodles, and a rotated glyph badge

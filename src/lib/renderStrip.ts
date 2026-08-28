@@ -143,11 +143,11 @@ export interface StripFrameImages {
  * on-screen FilmFrame + FilmTray, since this is literally what gets shared
  * outside the app -- it should look like the same physical object.
  *
- * `viewerIsSeatA` keeps "my side" on the left, matching what the viewer sees
- * on the Strip screen itself -- the export should look like what they were
- * just looking at, not a different arrangement.
+ * Seat A always renders on the left, seat B always on the right -- fixed,
+ * regardless of who taps download/share, so the exported image is the same
+ * physical object for both partners rather than rearranging per viewer.
  */
-export const renderStripImage = async (strip: DispensedStrip, viewerIsSeatA: boolean): Promise<Blob> => {
+export const renderStripImage = async (strip: DispensedStrip): Promise<Blob> => {
   await loadFonts()
 
   const look = LOOKS_METADATA[strip.look as ValidLook] ?? LOOKS_METADATA.Sepia
@@ -156,11 +156,9 @@ export const renderStripImage = async (strip: DispensedStrip, viewerIsSeatA: boo
 
   const frameImages: StripFrameImages[] = await Promise.all(
     strip.frames.map(async (frame) => {
-      const myUrl = viewerIsSeatA ? frame.user_a_photo_url : frame.user_b_photo_url
-      const partnerUrl = viewerIsSeatA ? frame.user_b_photo_url : frame.user_a_photo_url
       const [myImg, partnerImg] = await Promise.all([
-        myUrl ? loadImage(myUrl).catch(() => null) : Promise.resolve(null),
-        partnerUrl ? loadImage(partnerUrl).catch(() => null) : Promise.resolve(null),
+        frame.user_a_photo_url ? loadImage(frame.user_a_photo_url).catch(() => null) : Promise.resolve(null),
+        frame.user_b_photo_url ? loadImage(frame.user_b_photo_url).catch(() => null) : Promise.resolve(null),
       ])
       return { myImg, partnerImg }
     }),

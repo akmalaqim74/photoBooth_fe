@@ -14,7 +14,7 @@ export const SLOT_DEFINITIONS: SlotDef[] = [
   { index: 3, label: 'Night', window: '9–12p' },
 ]
 
-export const VALID_LOOKS = ['Sepia', 'Silver', 'Kodachrome', 'Bleach', 'Noir', 'Polaroid'] as const
+export const VALID_LOOKS = ['Natural', 'Sepia', 'Silver', 'Kodachrome', 'Bleach', 'Noir', 'Polaroid'] as const
 export type ValidLook = (typeof VALID_LOOKS)[number]
 
 export const VALID_PAPERS = ['Blush', 'Butter', 'Mint', 'Classic', 'Lilac', 'Ocean'] as const
@@ -24,6 +24,12 @@ export const VALID_STICKER_SETS = ['Love', 'Cosmos', 'Garden', 'Mixed', 'Retro',
 export type ValidStickerSet = (typeof VALID_STICKER_SETS)[number]
 
 export const LOOKS_METADATA: Record<ValidLook, { iso: string; blurb: string; filter: string; sw: string }> = {
+  Natural: {
+    iso: 'RAW',
+    blurb: 'true colour, no grade',
+    filter: 'none',
+    sw: 'linear-gradient(135deg,#F3F0EA,#C9C2B4 55%,#8A8172)',
+  },
   Sepia: {
     iso: 'ISO 200',
     blurb: 'warm brown, soft shoulder',

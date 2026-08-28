@@ -51,6 +51,14 @@ function Today() {
   if (!state) return <LoadingScreen label="Getting today's roll…" />
 
   const exposuresLeft = state.exposures.filter((e) => !e.has_my_photo).length
+  // Seat A is always on the left, seat B always on the right -- fixed
+  // regardless of who's currently logged in, so the strip looks the same
+  // physical object to both partners rather than rearranging per viewer.
+  const mineOnLeft = user?.seat === 'A'
+  const myName = user?.display_name ?? 'You'
+  const partnerName = state.partner_info?.display_name ?? '…'
+  const leftName = mineOnLeft ? myName : partnerName
+  const rightName = mineOnLeft ? partnerName : myName
 
   return (
     <div style={{ minHeight: '100svh', background: 'linear-gradient(180deg,#26120F,#1A0D0B)', paddingBottom: 108, boxSizing: 'border-box' }}>
@@ -87,7 +95,7 @@ function Today() {
       <div style={{ padding: '22px 20px 0' }}>
         <FilmTray
           paper={state.paper as ValidPaper}
-          footerLeft={`${user?.display_name ?? 'You'} & ${state.partner_info?.display_name ?? '…'}`}
+          footerLeft={`${leftName} & ${rightName}`}
           footerRight={formatRollDate(state.roll_date)}
         >
           {state.exposures.map((exp, i) => (
@@ -99,6 +107,7 @@ function Today() {
               partnerPhotoUrl={exp.partner_photo_url}
               hasMyPhoto={exp.has_my_photo}
               hasPartnerPhoto={exp.has_partner_photo}
+              mineOnLeft={mineOnLeft}
               isLive={exp.is_live}
               look={state.look as ValidLook}
               paper={state.paper as ValidPaper}

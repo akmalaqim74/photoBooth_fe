@@ -53,7 +53,7 @@ function Strip() {
     setBusy('share')
     setActionError(null)
     try {
-      const blob = await renderStripImage(strip, isSeatA)
+      const blob = await renderStripImage(strip)
       const file = new File([blob], `halfsies-roll-${strip.roll_number}.png`, { type: 'image/png' })
 
       if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
@@ -76,7 +76,7 @@ function Strip() {
     setBusy('download')
     setActionError(null)
     try {
-      const blob = await renderStripImage(strip, isSeatA)
+      const blob = await renderStripImage(strip)
       downloadBlob(blob, `halfsies-roll-${strip.roll_number}.png`)
     } catch {
       setActionError('Could not prepare the strip to download. Try again.')
@@ -89,11 +89,10 @@ function Strip() {
     return <LoadingScreen label="Loading strip…" background="#150B09" />
   }
 
-  // `/booth/strip` and `/archive/strip/:rollId` return raw seat-A/seat-B data
-  // (unlike `/booth/today`, which the backend already personalizes per
-  // viewer) -- so "mine" has to be resolved here, relative to who's logged
-  // in, or whichever account is seat B would see seat A's photo labeled as
-  // their own.
+  // Seat A always renders on the left, seat B always on the right -- fixed,
+  // regardless of who's viewing, so the strip reads as one physical object
+  // rather than rearranging itself per account. `mineOnLeft` here just tells
+  // FilmFrame which of myPhotoUrl/partnerPhotoUrl corresponds to "left".
   const isSeatA = user?.id === strip.user_a.id
 
   return (
@@ -137,6 +136,7 @@ function Strip() {
                   partnerPhotoUrl={partnerPhotoUrl}
                   hasMyPhoto={Boolean(myPhotoUrl)}
                   hasPartnerPhoto={Boolean(partnerPhotoUrl)}
+                  mineOnLeft={isSeatA}
                   look={strip.look as ValidLook}
                   paper={strip.paper as ValidPaper}
                   stickerSet={strip.sticker_set as ValidStickerSet}
