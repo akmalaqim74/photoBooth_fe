@@ -99,6 +99,7 @@ function Archive() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8, marginTop: 20 }}>
         {data.days.map((d) => {
           const filter = d.look ? (LOOKS_METADATA[d.look as ValidLook]?.filter ?? 'none') : 'none'
+          const hasAnyPhoto = d.frames.some((f) => f.user_a_photo_url || f.user_b_photo_url)
           return (
             <button
               key={d.date}
@@ -115,8 +116,42 @@ function Archive() {
                 cursor: d.roll_id ? 'pointer' : 'default',
               }}
             >
-              {d.thumbnail_url ? (
-                <img src={d.thumbnail_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', filter }} />
+              {hasAnyPhoto ? (
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gridTemplateRows: '1fr 1fr',
+                    gap: 1,
+                    background: '#0C0605',
+                    filter,
+                  }}
+                >
+                  {d.frames.map((f) => (
+                    <div key={f.slot_index} style={{ position: 'relative', overflow: 'hidden' }}>
+                      {f.user_a_photo_url ? (
+                        <img
+                          src={f.user_a_photo_url}
+                          alt=""
+                          style={{ position: 'absolute', left: 0, top: 0, width: '50%', height: '100%', objectFit: 'cover' }}
+                        />
+                      ) : (
+                        <div style={{ position: 'absolute', left: 0, top: 0, width: '50%', height: '100%', background: 'rgba(240,227,200,.04)' }} />
+                      )}
+                      {f.user_b_photo_url ? (
+                        <img
+                          src={f.user_b_photo_url}
+                          alt=""
+                          style={{ position: 'absolute', right: 0, top: 0, width: '50%', height: '100%', objectFit: 'cover' }}
+                        />
+                      ) : (
+                        <div style={{ position: 'absolute', right: 0, top: 0, width: '50%', height: '100%', background: 'rgba(240,227,200,.04)' }} />
+                      )}
+                    </div>
+                  ))}
+                </div>
               ) : (
                 <div
                   style={{
@@ -135,8 +170,8 @@ function Archive() {
                   top: 4,
                   left: 5,
                   font: "700 9.5px Archivo",
-                  color: d.thumbnail_url ? '#F0E3C8' : 'rgba(240,227,200,.4)',
-                  textShadow: d.thumbnail_url ? '0 1px 3px rgba(0,0,0,.7)' : 'none',
+                  color: hasAnyPhoto ? '#F0E3C8' : 'rgba(240,227,200,.4)',
+                  textShadow: hasAnyPhoto ? '0 1px 3px rgba(0,0,0,.7)' : 'none',
                 }}
               >
                 {d.day_number}
