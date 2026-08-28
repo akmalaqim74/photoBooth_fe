@@ -89,6 +89,88 @@ export function ErrorText({ children }: { children: ReactNode }) {
   return <p style={{ color: '#E8879A', fontSize: 12.5, marginTop: 10 }}>{children}</p>
 }
 
+// 44x44 minimum touch target for icon-only actions (back arrows, pill
+// buttons) -- several screens previously used 30-34px squares, which is
+// below the minimum comfortable mobile tap size.
+export function IconButton({ style, children, ...props }: BtnProps) {
+  return (
+    <button
+      {...props}
+      style={{
+        width: 44,
+        height: 44,
+        display: 'grid',
+        placeItems: 'center',
+        background: 'transparent',
+        border: '1px solid rgba(240,227,200,.28)',
+        borderRadius: 4,
+        color: '#F0E3C8',
+        fontSize: 15,
+        cursor: props.disabled ? 'default' : 'pointer',
+        opacity: props.disabled ? 0.5 : 1,
+        ...style,
+      }}
+    >
+      {children}
+    </button>
+  )
+}
+
+export function LoadingScreen({ label = 'Loading…', background = '#1A0D0B' }: { label?: string; background?: string }) {
+  return (
+    <main
+      style={{
+        minHeight: '100svh',
+        background,
+        color: 'rgba(240,227,200,.6)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 52,
+        boxSizing: 'border-box',
+        fontFamily: 'Archivo, system-ui, sans-serif',
+        fontSize: 13.5,
+      }}
+    >
+      {label}
+    </main>
+  )
+}
+
+export function ErrorScreen({
+  message,
+  onRetry,
+  background = '#1A0D0B',
+}: {
+  message: string
+  onRetry: () => void
+  background?: string
+}) {
+  return (
+    <main
+      style={{
+        minHeight: '100svh',
+        background,
+        color: '#F0E3C8',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 52,
+        boxSizing: 'border-box',
+        fontFamily: 'Archivo, system-ui, sans-serif',
+        textAlign: 'center',
+        gap: 16,
+      }}
+    >
+      <p style={{ fontSize: 13.5, color: 'rgba(240,227,200,.65)', margin: 0 }}>{message}</p>
+      <SecondaryButton onClick={onRetry} style={{ width: 'auto', padding: '12px 24px' }}>
+        Try again
+      </SecondaryButton>
+    </main>
+  )
+}
+
 export function EyebrowLabel({ children }: { children: ReactNode }) {
   return (
     <div style={{ font: "700 9.5px Archivo", letterSpacing: '.22em', textTransform: 'uppercase', color: '#C08A2E' }}>

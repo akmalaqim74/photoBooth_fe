@@ -4,9 +4,16 @@ import { useSessionStore } from '../state/session'
 import { boothApi } from '../api/booth.api'
 import { usePolling } from '../hooks/usePolling'
 import { FilmFrame } from '../components/FilmFrame'
-import { BulbRow, TabBar } from '../components/ui'
+import { FilmTray } from '../components/FilmTray'
+import { BulbRow, ErrorScreen, GhostButton, LoadingScreen, TabBar } from '../components/ui'
 import type { TodayRollState } from '../types/domain'
 import type { ValidLook, ValidPaper, ValidStickerSet } from '../constants/theme'
+
+const formatRollDate = (iso: string): string => {
+  const d = new Date(`${iso}T00:00:00`)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(d.getDate())} · ${pad(d.getMonth() + 1)} · ${String(d.getFullYear()).slice(2)}`
+}
 
 function Today() {
   const navigate = useNavigate()
@@ -40,21 +47,8 @@ function Today() {
     navigate(`/capture?slot=${nextSlot}`)
   }
 
-  if (error) {
-    return (
-      <main style={{ minHeight: '100svh', background: '#1A0D0B', color: '#F0E3C8', padding: 52, fontFamily: 'Archivo' }}>
-        <p>{error}</p>
-      </main>
-    )
-  }
-
-  if (!state) {
-    return (
-      <main style={{ minHeight: '100svh', background: '#1A0D0B', color: 'rgba(240,227,200,.6)', padding: 52, fontFamily: 'Archivo' }}>
-        Getting today's roll…
-      </main>
-    )
-  }
+  if (error) return <ErrorScreen message={error} onRetry={load} />
+  if (!state) return <LoadingScreen label="Getting today's roll…" />
 
   const exposuresLeft = state.exposures.filter((e) => !e.has_my_photo).length
 
@@ -90,26 +84,32 @@ function Today() {
         <BulbRow />
       </div>
 
-      <div style={{ padding: '22px 20px 0', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {state.exposures.map((exp, i) => (
-          <FilmFrame
-            key={exp.slot_index}
-            label={exp.label}
-            window={exp.window}
-            myPhotoUrl={exp.my_photo_url}
-            partnerPhotoUrl={exp.partner_photo_url}
-            hasMyPhoto={exp.has_my_photo}
-            hasPartnerPhoto={exp.has_partner_photo}
-            isLive={exp.is_live}
-            look={state.look as ValidLook}
-            paper={state.paper as ValidPaper}
-            stickerSet={state.sticker_set as ValidStickerSet}
-            stickerIndex={i}
-            onClick={() => {
-              if (exp.has_my_photo && state.exposures.every((e) => e.has_my_photo)) navigate('/strip')
-            }}
-          />
-        ))}
+      <div style={{ padding: '22px 20px 0' }}>
+        <FilmTray
+          paper={state.paper as ValidPaper}
+          footerLeft={`${user?.display_name ?? 'You'} & ${state.partner_info?.display_name ?? '…'}`}
+          footerRight={formatRollDate(state.roll_date)}
+        >
+          {state.exposures.map((exp, i) => (
+            <FilmFrame
+              key={exp.slot_index}
+              label={exp.label}
+              window={exp.window}
+              myPhotoUrl={exp.my_photo_url}
+              partnerPhotoUrl={exp.partner_photo_url}
+              hasMyPhoto={exp.has_my_photo}
+              hasPartnerPhoto={exp.has_partner_photo}
+              isLive={exp.is_live}
+              look={state.look as ValidLook}
+              paper={state.paper as ValidPaper}
+              stickerSet={state.sticker_set as ValidStickerSet}
+              stickerIndex={i}
+              onClick={() => {
+                if (exp.has_my_photo && state.exposures.every((e) => e.has_my_photo)) navigate('/strip')
+              }}
+            />
+          ))}
+        </FilmTray>
       </div>
 
       {state.partner_info && (
@@ -152,6 +152,11 @@ function Today() {
           {state.cta_label}
         </button>
         <div style={{ textAlign: 'center', fontSize: 11.5, color: 'rgba(240,227,200,.45)', marginTop: 9 }}>{state.cta_hint}</div>
+        <div style={{ textAlign: 'center' }}>
+          <GhostButton onClick={() => navigate('/pick')} style={{ marginTop: 2 }}>
+            Change look
+          </GhostButton>
+        </div>
       </div>
 
       <TabBar active="today" onNavigate={(tab) => navigate(tab === 'today' ? '/today' : `/${tab}`)} />

@@ -4,6 +4,7 @@ import { useSessionStore } from '../state/session'
 import { boothApi } from '../api/booth.api'
 import { useCamera } from '../hooks/useCamera'
 import { LOOKS_METADATA, type ValidLook } from '../constants/theme'
+import { BulbRow, IconButton } from '../components/ui'
 import type { ExposureSlotDetail } from '../types/domain'
 
 type Phase = 'idle' | 'counting' | 'flashing' | 'preview' | 'uploading'
@@ -13,7 +14,7 @@ function Capture() {
   const [params] = useSearchParams()
   const slotIndex = Number(params.get('slot') ?? '0')
   const { token } = useSessionStore()
-  const { videoRef, ready, error: cameraError, capture } = useCamera()
+  const { videoRef, ready, error: cameraError, capture, retry: retryCamera } = useCamera()
 
   const [exposure, setExposure] = useState<ExposureSlotDetail | null>(null)
   const [look, setLook] = useState<ValidLook>('Sepia')
@@ -86,9 +87,16 @@ function Capture() {
   const grade = LOOKS_METADATA[look]?.filter ?? LOOKS_METADATA.Sepia.filter
 
   return (
-    <div style={{ minHeight: '100svh', background: '#120807', display: 'flex', flexDirection: 'column', color: '#F0E3C8', fontFamily: 'Archivo, system-ui, sans-serif' }}>
-      <div style={{ padding: '52px 46px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <button onClick={() => navigate('/today')} style={navBtnStyle}>✕</button>
+    <div style={{ minHeight: '100svh', background: '#120807', position: 'relative', display: 'flex', flexDirection: 'column', color: '#F0E3C8', fontFamily: 'Archivo, system-ui, sans-serif' }}>
+      {/* Atmosphere: a warm wash up top and film-sprocket edge bars down
+          both sides, like the walls of an actual booth rather than a bare
+          screen. */}
+      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 150, background: 'linear-gradient(180deg,#6B1D24,transparent)', opacity: 0.75, pointerEvents: 'none' }} />
+      <div style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: 18, background: 'repeating-linear-gradient(90deg,#3E1016 0px,#7A2029 9px,#3E1016 18px)', opacity: 0.9, pointerEvents: 'none' }} />
+      <div style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 18, background: 'repeating-linear-gradient(90deg,#3E1016 0px,#7A2029 9px,#3E1016 18px)', opacity: 0.9, pointerEvents: 'none' }} />
+
+      <div style={{ position: 'relative', padding: '52px 24px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <IconButton onClick={() => navigate('/today')} style={{ background: 'rgba(0,0,0,.45)' }}>✕</IconButton>
         <div style={{ textAlign: 'center' }}>
           <div style={{ font: "700 11px Archivo", letterSpacing: '.2em', textTransform: 'uppercase' }}>
             {exposure?.label ?? '…'} exposure
@@ -97,78 +105,120 @@ function Capture() {
             {exposure?.closes_in}
           </div>
         </div>
-        <div style={{ width: 34 }} />
+        <div style={{ width: 44 }} />
       </div>
 
-      <div style={{ margin: '20px 46px 0' }}>
+      <div style={{ position: 'relative', margin: '20px 24px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <BulbRow />
         <div
           style={{
-            display: 'flex',
-            height: 300,
-            border: '3px solid rgba(240,227,200,.85)',
+            width: '100%',
+            aspectRatio: '3 / 2',
             position: 'relative',
             overflow: 'hidden',
+            filter: grade,
+            background: '#000',
+            border: '3px solid rgba(240,227,200,.85)',
             borderRadius: 4,
           }}
         >
-          <div style={{ flex: 1, position: 'relative', overflow: 'hidden', filter: grade, background: '#000' }}>
-            <video ref={videoRef} autoPlay playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} />
-            {(phase === 'preview' || phase === 'uploading') && previewUrl && (
-              <img src={previewUrl} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-            )}
-            <div style={{ position: 'absolute', bottom: 8, left: 8, font: "700 8.5px Archivo", letterSpacing: '.18em', textTransform: 'uppercase', color: '#2A1512', background: '#E8B65A', padding: '3px 6px', borderRadius: 2 }}>
-              your seat
+          <video ref={videoRef} autoPlay playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} />
+          {(phase === 'preview' || phase === 'uploading') && previewUrl && (
+            <img src={previewUrl} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+          )}
+          <div style={{ position: 'absolute', bottom: 8, left: 8, font: "700 8.5px Archivo", letterSpacing: '.18em', textTransform: 'uppercase', color: '#2A1512', background: '#E8B65A', padding: '3px 6px', borderRadius: 2 }}>
+            your seat
+          </div>
+          {!ready && !cameraError && (
+            <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 12, color: 'rgba(240,227,200,.6)', animation: 'waitPulse 2.4s ease-in-out infinite' }}>
+              Starting camera…
             </div>
-            {!ready && !cameraError && (
-              <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 12, color: 'rgba(240,227,200,.6)' }}>
-                Starting camera…
-              </div>
-            )}
-            {cameraError && (
-              <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 12, color: '#E8879A', padding: 16, textAlign: 'center' }}>
-                {cameraError}
-              </div>
-            )}
-          </div>
-          <div style={{ width: 3, background: 'rgba(240,227,200,.85)', flex: 'none' }} />
-          <div style={{ flex: 1, position: 'relative', background: '#180D0B', overflow: 'hidden', filter: grade }}>
-            {exposure?.partner_photo_url ? (
-              <img src={exposure.partner_photo_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            ) : (
-              <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 16, boxSizing: 'border-box', textAlign: 'center' }}>
-                <div>
-                  <div style={{ fontFamily: "'Bodoni Moda', serif", fontSize: 34, lineHeight: 1, color: 'rgba(240,227,200,.5)' }}>◎</div>
-                  <div style={{ font: "600 10px/1.5 Archivo", letterSpacing: '.16em', textTransform: 'uppercase', color: 'rgba(240,227,200,.45)', marginTop: 12 }}>
-                    Their seat{'\n'}empty
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
+          )}
+          {cameraError && (
+            <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center', justifyContent: 'center', fontSize: 12, color: '#E8879A', padding: 16, textAlign: 'center' }}>
+              {cameraError}
+              <button
+                onClick={retryCamera}
+                style={{
+                  background: 'transparent',
+                  border: '1px solid rgba(232,135,154,.5)',
+                  color: '#E8879A',
+                  borderRadius: 4,
+                  padding: '10px 18px',
+                  font: '700 10.5px Archivo',
+                  letterSpacing: '.14em',
+                  textTransform: 'uppercase',
+                  cursor: 'pointer',
+                }}
+              >
+                Try again
+              </button>
+            </div>
+          )}
 
           {phase === 'counting' && (
             <div style={{ position: 'absolute', inset: 0, background: 'rgba(18,8,7,.55)', display: 'grid', placeItems: 'center' }}>
-              <div style={{ fontFamily: "'Bodoni Moda', serif", fontWeight: 700, fontSize: 140, color: '#E8B65A', textShadow: '0 0 40px rgba(232,182,90,.6)' }}>
+              <div
+                key={count}
+                style={{
+                  fontFamily: "'Bodoni Moda', serif",
+                  fontWeight: 700,
+                  fontSize: 120,
+                  color: '#E8B65A',
+                  textShadow: '0 0 40px rgba(232,182,90,.6)',
+                  animation: 'tickNum .9s ease both',
+                }}
+              >
                 {count}
               </div>
             </div>
           )}
-          {phase === 'flashing' && <div style={{ position: 'absolute', inset: 0, background: '#FFF6E4' }} />}
+          {phase === 'flashing' && <div style={{ position: 'absolute', inset: 0, background: '#FFF6E4', animation: 'flashPop .5s ease-out both' }} />}
           {phase === 'uploading' && (
             <div style={{ position: 'absolute', inset: 0, background: 'rgba(18,8,7,.7)', display: 'grid', placeItems: 'center', fontSize: 12, color: 'rgba(240,227,200,.8)' }}>
               Developing…
             </div>
           )}
         </div>
-        <div style={{ textAlign: 'center', font: "600 9.5px Archivo", letterSpacing: '.2em', textTransform: 'uppercase', color: 'rgba(240,227,200,.4)', marginTop: 12 }}>
+
+        <div
+          style={{
+            width: '100%',
+            aspectRatio: '3 / 2',
+            position: 'relative',
+            overflow: 'hidden',
+            filter: grade,
+            background: '#180D0B',
+            border: '3px solid rgba(240,227,200,.4)',
+            borderRadius: 4,
+          }}
+        >
+          {exposure?.partner_photo_url ? (
+            <img src={exposure.partner_photo_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ) : (
+            <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 16, boxSizing: 'border-box', textAlign: 'center' }}>
+              <div style={{ animation: 'waitPulse 2.4s ease-in-out infinite' }}>
+                <div style={{ fontFamily: "'Bodoni Moda', serif", fontSize: 28, lineHeight: 1, color: 'rgba(240,227,200,.5)' }}>◎</div>
+                <div style={{ font: "600 10px/1.5 Archivo", letterSpacing: '.16em', textTransform: 'uppercase', color: 'rgba(240,227,200,.45)', marginTop: 10 }}>
+                  Their seat empty
+                </div>
+              </div>
+            </div>
+          )}
+          <div style={{ position: 'absolute', bottom: 8, left: 8, font: "700 8.5px Archivo", letterSpacing: '.18em', textTransform: 'uppercase', color: 'rgba(240,227,200,.7)', background: 'rgba(0,0,0,.5)', padding: '3px 6px', borderRadius: 2 }}>
+            their seat
+          </div>
+        </div>
+
+        <div style={{ textAlign: 'center', font: "600 9.5px Archivo", letterSpacing: '.2em', textTransform: 'uppercase', color: 'rgba(240,227,200,.4)' }}>
           {look} · frame {slotIndex + 1} of 4
         </div>
       </div>
 
-      {error && <p style={{ textAlign: 'center', color: '#E8879A', fontSize: 12.5, margin: '10px 46px 0' }}>{error}</p>}
+      {error && <p style={{ textAlign: 'center', color: '#E8879A', fontSize: 12.5, margin: '10px 24px 0' }}>{error}</p>}
 
       <div style={{ flex: 1 }} />
-      <div style={{ padding: '0 46px 46px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+      <div style={{ padding: '0 24px 46px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
         {phase === 'preview' || phase === 'uploading' ? (
           <>
             <button
@@ -229,17 +279,6 @@ function Capture() {
       </div>
     </div>
   )
-}
-
-const navBtnStyle: React.CSSProperties = {
-  background: 'rgba(0,0,0,.45)',
-  border: '1px solid rgba(240,227,200,.28)',
-  color: '#F0E3C8',
-  width: 34,
-  height: 34,
-  borderRadius: 4,
-  fontSize: 14,
-  cursor: 'pointer',
 }
 
 export default Capture

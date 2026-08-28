@@ -1,4 +1,6 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL as string
+// Falls back to the production API if VITE_API_BASE_URL isn't set on the
+// hosting platform (e.g. Netlify) -- local dev still overrides this via .env.
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) || 'https://api.rawak.it.com/api/v1'
 
 export class ApiError extends Error {
   status: number

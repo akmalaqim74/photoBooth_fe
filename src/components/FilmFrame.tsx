@@ -1,5 +1,15 @@
 import { LOOKS_METADATA, PAPERS_METADATA, STICKERS_METADATA, type ValidLook, type ValidPaper, type ValidStickerSet } from '../constants/theme'
 
+// [top%, left%, rotationDeg, sizePx, opacity] per frame -- fixed scatter so
+// the "handmade sticker" doodles never reshuffle on re-render. Ported
+// directly from the original design rather than approximated.
+const SCATTER: Array<[[number, number, number, number, number], [number, number, number, number, number]]> = [
+  [[8, 74, 14, 19, 0.95], [66, 6, -12, 13, 0.7]],
+  [[58, 80, -18, 16, 0.9], [12, 12, 9, 12, 0.65]],
+  [[70, 22, 12, 18, 0.92], [16, 86, -14, 13, 0.6]],
+  [[14, 30, -10, 15, 0.88], [62, 88, 16, 14, 0.68]],
+]
+
 interface FilmFrameProps {
   label: string
   window?: string
@@ -32,7 +42,25 @@ export function FilmFrame({
   const L = LOOKS_METADATA[look] ?? LOOKS_METADATA.Sepia
   const P = PAPERS_METADATA[paper] ?? PAPERS_METADATA.Blush
   const glyphs = STICKERS_METADATA[stickerSet] ?? STICKERS_METADATA.Love
-  const glyph = glyphs[stickerIndex % glyphs.length]
+  const i = stickerIndex % 4
+  const d1 = glyphs[i % glyphs.length]
+  const d2 = glyphs[(i + 2) % glyphs.length]
+  const seamGlyph = glyphs[(i + 1) % glyphs.length]
+  const scatter = SCATTER[i]
+
+  const doodleStyle = (spec: [number, number, number, number, number]): React.CSSProperties => ({
+    position: 'absolute',
+    top: `${spec[0]}%`,
+    left: `${spec[1]}%`,
+    transform: `translate(-50%,-50%) rotate(${spec[2]}deg)`,
+    fontSize: spec[3] + 4,
+    lineHeight: 1,
+    color: P.paper,
+    opacity: spec[4],
+    pointerEvents: 'none',
+    zIndex: 4,
+    textShadow: `0 0 2px ${P.accent}, 0 0 6px rgba(0,0,0,.5), 0 2px 5px rgba(0,0,0,.4)`,
+  })
 
   const Half = ({ photo, has, placeholder }: { photo: string | null; has: boolean; placeholder: string }) => (
     <div style={{ flex: 1, minWidth: 0, position: 'relative', overflow: 'hidden', filter: L.filter }}>
@@ -52,6 +80,7 @@ export function FilmFrame({
             textTransform: 'uppercase',
             textAlign: 'center',
             padding: 8,
+            textShadow: '0 1px 3px rgba(0,0,0,.4)',
           }}
         >
           {placeholder}
@@ -67,7 +96,7 @@ export function FilmFrame({
       style={{
         display: 'flex',
         minWidth: 0,
-        height: 170,
+        height: 112,
         position: 'relative',
         background: P.backdrop,
         overflow: 'hidden',
@@ -80,27 +109,49 @@ export function FilmFrame({
       }}
     >
       <Half photo={myPhotoUrl} has={hasMyPhoto} placeholder={isLive ? 'your seat' : '—'} />
+      <Half photo={partnerPhotoUrl} has={hasPartnerPhoto} placeholder="waiting" />
+
+      {/* Seam: dark blend suggesting where the two halves are joined, a
+          scattered pair of sticker doodles, and a rotated glyph badge
+          straddling the seam -- this is the "handmade strip" texture that
+          a flat divider line doesn't give you. */}
+      <div
+        style={{
+          position: 'absolute',
+          top: 0,
+          bottom: 0,
+          left: '50%',
+          width: 22,
+          transform: 'translateX(-50%)',
+          background: 'linear-gradient(90deg,transparent,rgba(0,0,0,.22) 42%,rgba(0,0,0,.22) 58%,transparent)',
+          pointerEvents: 'none',
+          zIndex: 3,
+        }}
+      />
+      <div style={doodleStyle(scatter[0])}>{d1}</div>
+      <div style={doodleStyle(scatter[1])}>{d2}</div>
       <div
         style={{
           position: 'absolute',
           top: '50%',
           left: '50%',
-          width: 28,
-          height: 28,
+          width: 30,
+          height: 30,
           borderRadius: '50%',
           display: 'grid',
           placeItems: 'center',
-          transform: 'translate(-50%,-50%)',
-          fontSize: 14,
+          transform: `translate(-50%,-50%) rotate(${(i % 2 ? 1 : -1) * 8}deg)`,
+          fontSize: 15,
+          lineHeight: 1,
           background: P.paper,
           color: P.accent,
           zIndex: 5,
           boxShadow: '0 2px 8px rgba(0,0,0,.4)',
         }}
       >
-        {glyph}
+        {seamGlyph}
       </div>
-      <Half photo={partnerPhotoUrl} has={hasPartnerPhoto} placeholder="waiting" />
+
       <div
         style={{
           position: 'absolute',
@@ -114,6 +165,7 @@ export function FilmFrame({
           textTransform: 'uppercase',
           color: 'rgba(240,227,200,.85)',
           pointerEvents: 'none',
+          zIndex: 6,
         }}
       >
         {label}

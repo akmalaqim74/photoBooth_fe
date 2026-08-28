@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSessionStore } from '../state/session'
 import { archiveApi } from '../api/archive.api'
-import { TabBar } from '../components/ui'
+import { ErrorScreen, IconButton, LoadingScreen, TabBar } from '../components/ui'
 import type { ArchiveMonthOverview } from '../types/domain'
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -21,11 +21,17 @@ function Archive() {
   const [year, setYear] = useState(now.getFullYear())
   const [month, setMonth] = useState(now.getMonth() + 1)
   const [data, setData] = useState<ArchiveMonthOverview | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(() => {
+    if (!token) return
+    setError(null)
+    archiveApi.drawer(token, year, month).then(setData).catch(() => setError('Could not load the drawer.'))
+  }, [token, year, month])
 
   useEffect(() => {
-    if (!token) return
-    archiveApi.drawer(token, year, month).then(setData)
-  }, [token, year, month])
+    load()
+  }, [load])
 
   const shiftMonth = (delta: number) => {
     let m = month + delta
@@ -35,6 +41,9 @@ function Archive() {
     setMonth(m)
     setYear(y)
   }
+
+  if (error) return <ErrorScreen message={error} onRetry={load} />
+  if (!data) return <LoadingScreen label="Loading the drawer…" />
 
   return (
     <div style={{ minHeight: '100svh', background: '#1A0D0B', padding: '52px 20px 108px', boxSizing: 'border-box', color: '#F0E3C8', fontFamily: 'Archivo, system-ui, sans-serif' }}>
@@ -46,18 +55,16 @@ function Archive() {
           </h2>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button onClick={() => shiftMonth(-1)} style={navBtn}>‹</button>
-          <button onClick={() => shiftMonth(1)} style={navBtn}>›</button>
+          <IconButton onClick={() => shiftMonth(-1)} style={{ width: 44, height: 44 }}>‹</IconButton>
+          <IconButton onClick={() => shiftMonth(1)} style={{ width: 44, height: 44 }}>›</IconButton>
         </div>
       </div>
 
-      {data && (
-        <>
-          <div style={{ display: 'flex', gap: 16, marginTop: 12, font: "600 10px Archivo", letterSpacing: '.14em', textTransform: 'uppercase', color: 'rgba(240,227,200,.42)' }}>
-            <span>{data.total_complete} complete</span>
-            <span>{data.total_half} half</span>
-            <span>{data.total_missed} missed</span>
-          </div>
+      <div style={{ display: 'flex', gap: 16, marginTop: 12, font: "600 10px Archivo", letterSpacing: '.14em', textTransform: 'uppercase', color: 'rgba(240,227,200,.42)' }}>
+        <span>{data.total_complete} complete</span>
+        <span>{data.total_half} half</span>
+        <span>{data.total_missed} missed</span>
+      </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10, marginTop: 20 }}>
             {data.days.map((d) => (
@@ -92,22 +99,10 @@ function Archive() {
               <div style={{ width: `${Math.min(100, (data.print_run_current / data.print_run_target) * 100)}%`, height: '100%', background: '#E8B65A' }} />
             </div>
           </div>
-        </>
-      )}
 
       <TabBar active="archive" onNavigate={(tab) => navigate(`/${tab}`)} />
     </div>
   )
-}
-
-const navBtn: React.CSSProperties = {
-  width: 30,
-  height: 30,
-  borderRadius: 3,
-  border: '1px solid rgba(240,227,200,.25)',
-  background: 'transparent',
-  color: '#F0E3C8',
-  cursor: 'pointer',
 }
 
 export default Archive

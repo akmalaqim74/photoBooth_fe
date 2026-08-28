@@ -13,6 +13,7 @@ interface UseCameraResult {
   ready: boolean
   error: string | null
   capture: () => Promise<Blob | null>
+  retry: () => void
 }
 
 export function useCamera(facingMode: 'user' | 'environment' = 'user'): UseCameraResult {
@@ -20,9 +21,12 @@ export function useCamera(facingMode: 'user' | 'environment' = 'user'): UseCamer
   const streamRef = useRef<MediaStream | null>(null)
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let cancelled = false
+    setReady(false)
+    setError(null)
 
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode, aspectRatio: { ideal: TARGET_ASPECT_RATIO } }, audio: false })
@@ -36,14 +40,16 @@ export function useCamera(facingMode: 'user' | 'environment' = 'user'): UseCamer
         setReady(true)
       })
       .catch(() => {
-        if (!cancelled) setError('Could not access the camera. Check your browser permissions.')
+        if (!cancelled) setError('Could not access the camera. Check your browser permissions, then try again.')
       })
 
     return () => {
       cancelled = true
       streamRef.current?.getTracks().forEach((t) => t.stop())
     }
-  }, [facingMode])
+  }, [facingMode, attempt])
+
+  const retry = () => setAttempt((n) => n + 1)
 
   const capture = async (): Promise<Blob | null> => {
     const video = videoRef.current
@@ -71,10 +77,18 @@ export function useCamera(facingMode: 'user' | 'environment' = 'user'): UseCamer
     canvas.height = sHeight
     const ctx = canvas.getContext('2d')
     if (!ctx) return null
+
+    // The live preview is shown mirrored (scaleX(-1) in Capture.tsx) --
+    // that's the natural "look in a mirror" framing people expect from a
+    // front camera. Mirror the capture the same way, or whichever side you
+    // frame yourself on in the preview ends up on the opposite side in the
+    // saved photo.
+    ctx.translate(sWidth, 0)
+    ctx.scale(-1, 1)
     ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, sWidth, sHeight)
 
     return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/jpeg', 0.9))
   }
 
-  return { videoRef, ready, error, capture }
+  return { videoRef, ready, error, capture, retry }
 }

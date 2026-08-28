@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSessionStore } from '../state/session'
 import { pairApi } from '../api/pair.api'
 import { statsApi } from '../api/stats.api'
-import { TabBar } from '../components/ui'
+import { ErrorScreen, LoadingScreen, TabBar } from '../components/ui'
 import type { CoupleSummary, RelationshipStats } from '../types/domain'
 
 function Us() {
@@ -11,20 +11,25 @@ function Us() {
   const { token } = useSessionStore()
   const [couple, setCouple] = useState<CoupleSummary | null>(null)
   const [stats, setStats] = useState<RelationshipStats | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!token) return
-    pairApi.status(token).then((s) => setCouple(s.couple))
-    statsApi.us(token).then(setStats)
+    setError(null)
+    Promise.all([pairApi.status(token), statsApi.us(token)])
+      .then(([s, st]) => {
+        setCouple(s.couple)
+        setStats(st)
+      })
+      .catch(() => setError('Could not load your stats.'))
   }, [token])
 
-  if (!couple || !stats) {
-    return (
-      <main style={{ minHeight: '100svh', background: '#1A0D0B', color: 'rgba(240,227,200,.6)', padding: 52, fontFamily: 'Archivo' }}>
-        Loading…
-      </main>
-    )
-  }
+  useEffect(() => {
+    load()
+  }, [load])
+
+  if (error) return <ErrorScreen message={error} onRetry={load} />
+  if (!couple || !stats) return <LoadingScreen label="Loading…" />
 
   const statTiles = [
     { value: stats.frames_together, label: 'frames developed together' },

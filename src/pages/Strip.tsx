@@ -3,14 +3,14 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useSessionStore } from '../state/session'
 import { boothApi } from '../api/booth.api'
 import { archiveApi } from '../api/archive.api'
-import { PAPERS_METADATA, type ValidLook, type ValidPaper, type ValidStickerSet } from '../constants/theme'
+import type { ValidLook, ValidPaper, ValidStickerSet } from '../constants/theme'
 import { FilmFrame } from '../components/FilmFrame'
-import { SecondaryButton } from '../components/ui'
+import { FilmTray } from '../components/FilmTray'
+import { ErrorText, IconButton, LoadingScreen } from '../components/ui'
+import { renderStripImage } from '../lib/renderStrip'
 import type { DispensedStrip } from '../types/domain'
 
-const downloadImage = async (url: string, filename: string) => {
-  const response = await fetch(url)
-  const blob = await response.blob()
+const downloadBlob = (blob: Blob, filename: string): void => {
   const objectUrl = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = objectUrl
@@ -27,7 +27,8 @@ function Strip() {
   const rollId = params.get('roll') ?? undefined
   const { token, user } = useSessionStore()
   const [strip, setStrip] = useState<DispensedStrip | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'download' | 'share' | 'favorite' | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!token) return
@@ -37,48 +38,57 @@ function Strip() {
 
   const toggleFavorite = async () => {
     if (!token || !strip) return
-    setBusy(true)
+    setBusy('favorite')
     try {
       const next = !strip.is_kept_for_zine
       await archiveApi.toggleZine(token, strip.roll_id, next)
       setStrip({ ...strip, is_kept_for_zine: next })
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
 
   const share = async () => {
     if (!strip) return
-    const text = `${strip.couple_name} · roll ${strip.roll_number}`
-    if (navigator.share) {
-      await navigator.share({ title: 'Halfsies', text }).catch(() => {})
-    } else {
-      await navigator.clipboard.writeText(text).catch(() => {})
+    setBusy('share')
+    setActionError(null)
+    try {
+      const blob = await renderStripImage(strip, isSeatA)
+      const file = new File([blob], `halfsies-roll-${strip.roll_number}.png`, { type: 'image/png' })
+
+      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Halfsies', text: `${strip.couple_name} · roll ${strip.roll_number}` })
+      } else {
+        // No file-sharing support (or no Web Share API at all) -- fall back
+        // to a plain download so the user still ends up with the strip.
+        downloadBlob(blob, `halfsies-roll-${strip.roll_number}.png`)
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return // user cancelled the share sheet
+      setActionError('Could not prepare the strip to share. Try again.')
+    } finally {
+      setBusy(null)
     }
   }
 
   const download = async () => {
     if (!strip) return
-    setBusy(true)
+    setBusy('download')
+    setActionError(null)
     try {
-      for (const frame of strip.frames) {
-        if (frame.user_a_photo_url) await downloadImage(frame.user_a_photo_url, `roll-${strip.roll_number}-slot-${frame.slot_index}-a.jpg`)
-        if (frame.user_b_photo_url) await downloadImage(frame.user_b_photo_url, `roll-${strip.roll_number}-slot-${frame.slot_index}-b.jpg`)
-      }
+      const blob = await renderStripImage(strip, isSeatA)
+      downloadBlob(blob, `halfsies-roll-${strip.roll_number}.png`)
+    } catch {
+      setActionError('Could not prepare the strip to download. Try again.')
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
 
   if (!strip) {
-    return (
-      <main style={{ minHeight: '100svh', background: '#150B09', color: 'rgba(240,227,200,.6)', padding: 52, fontFamily: 'Archivo' }}>
-        Loading strip…
-      </main>
-    )
+    return <LoadingScreen label="Loading strip…" background="#150B09" />
   }
 
-  const P = PAPERS_METADATA[strip.paper as ValidPaper] ?? PAPERS_METADATA.Blush
   // `/booth/strip` and `/archive/strip/:rollId` return raw seat-A/seat-B data
   // (unlike `/booth/today`, which the backend already personalizes per
   // viewer) -- so "mine" has to be resolved here, relative to who's logged
@@ -98,19 +108,24 @@ function Strip() {
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <SecondaryButton onClick={() => navigate(rollId ? '/archive' : '/today')} style={{ width: 34, height: 34, padding: 0, borderRadius: 4 }}>←</SecondaryButton>
+        <IconButton onClick={() => navigate(rollId ? '/archive' : '/today')}>←</IconButton>
         <div style={{ font: "700 9.5px Archivo", letterSpacing: '.22em', textTransform: 'uppercase', color: '#E8B65A' }}>
           {strip.is_dispensed ? 'Dispensed' : 'In progress'} · {strip.roll_date}
         </div>
-        <div style={{ width: 34 }} />
+        <div style={{ width: 44 }} />
       </div>
 
-      <div style={{ margin: '18px auto 0', width: 270 }}>
-        <div style={{ background: P.paper, padding: '10px 9px 12px', boxSizing: 'border-box', boxShadow: '0 22px 44px -14px rgba(0,0,0,.75)' }}>
-          <div style={{ fontSize: 8, letterSpacing: '.34em', lineHeight: 1, color: P.accent, opacity: 0.75, textAlign: 'center', paddingBottom: 8, overflow: 'hidden', whiteSpace: 'nowrap' }}>
-            {P.motif}
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ margin: '18px auto 0', width: 270, paddingTop: 6 }}>
+        {/* The slot the strip "emerges from" -- purely decorative, but it's
+            what sells the idea that this just physically dropped out of a
+            machine rather than simply appearing on screen. */}
+        <div style={{ height: 14, background: 'linear-gradient(180deg,#0C0605,#1C0F0D)', borderRadius: 2, boxShadow: '0 2px 10px rgba(0,0,0,.8) inset' }} />
+        <div style={{ animation: 'dispense 1.1s cubic-bezier(.2,.9,.25,1) both' }}>
+          <FilmTray
+            paper={strip.paper as ValidPaper}
+            footerLeft={strip.couple_name}
+            footerRight={`roll ${strip.roll_number} · ${strip.look}`}
+          >
             {strip.frames.map((frame, i) => {
               const myPhotoUrl = isSeatA ? frame.user_a_photo_url : frame.user_b_photo_url
               const partnerPhotoUrl = isSeatA ? frame.user_b_photo_url : frame.user_a_photo_url
@@ -129,38 +144,45 @@ function Strip() {
                 />
               )
             })}
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '9px 3px 0' }}>
-            <div style={{ fontFamily: "'Bodoni Moda', serif", fontWeight: 700, fontSize: 15, color: P.ink }}>{strip.couple_name} ♥</div>
-            <div style={{ font: "600 8px Archivo", letterSpacing: '.16em', textTransform: 'uppercase', color: P.ink, opacity: 0.55 }}>roll {strip.roll_number}</div>
-          </div>
+          </FilmTray>
         </div>
       </div>
+
+      {actionError && <div style={{ textAlign: 'center' }}><ErrorText>{actionError}</ErrorText></div>}
 
       <div style={{ display: 'flex', gap: 9, marginTop: 26 }}>
         <button
           onClick={share}
-          style={{ flex: 1, background: 'linear-gradient(180deg,#E8B65A,#A9741F)', color: '#2A1512', border: 0, borderRadius: 4, padding: 15, font: "700 11px Archivo", letterSpacing: '.18em', textTransform: 'uppercase', cursor: 'pointer' }}
+          disabled={busy !== null}
+          style={{
+            flex: 1,
+            background: 'linear-gradient(180deg,#E8B65A,#A9741F)',
+            color: '#2A1512',
+            border: 0,
+            borderRadius: 4,
+            padding: 15,
+            font: "700 11px Archivo",
+            letterSpacing: '.18em',
+            textTransform: 'uppercase',
+            cursor: busy !== null ? 'wait' : 'pointer',
+            opacity: busy !== null && busy !== 'share' ? 0.5 : 1,
+          }}
         >
-          Share strip
+          {busy === 'share' ? 'Preparing…' : 'Share strip'}
         </button>
-        <button onClick={download} disabled={busy} style={pillBtn}>↓</button>
-        <button onClick={toggleFavorite} disabled={busy} style={{ ...pillBtn, color: strip.is_kept_for_zine ? '#E8B65A' : '#F0E3C8' }}>
+        <IconButton onClick={download} disabled={busy !== null} style={{ opacity: busy !== null && busy !== 'download' ? 0.5 : 1 }}>
+          {busy === 'download' ? '…' : '↓'}
+        </IconButton>
+        <IconButton
+          onClick={toggleFavorite}
+          disabled={busy !== null}
+          style={{ color: strip.is_kept_for_zine ? '#E8B65A' : '#F0E3C8', opacity: busy !== null && busy !== 'favorite' ? 0.5 : 1 }}
+        >
           {strip.is_kept_for_zine ? '♥' : '♡'}
-        </button>
+        </IconButton>
       </div>
     </main>
   )
-}
-
-const pillBtn: React.CSSProperties = {
-  width: 50,
-  background: 'transparent',
-  border: '1px solid rgba(240,227,200,.28)',
-  color: '#F0E3C8',
-  borderRadius: 4,
-  fontSize: 15,
-  cursor: 'pointer',
 }
 
 export default Strip

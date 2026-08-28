@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useSessionStore } from '../state/session'
 import { boothApi } from '../api/booth.api'
 import { LOOKS_METADATA, PAPERS_METADATA, STICKERS_METADATA, VALID_LOOKS, VALID_PAPERS, VALID_STICKER_SETS, type ValidLook, type ValidPaper, type ValidStickerSet } from '../constants/theme'
-import { EyebrowLabel, PrimaryButton, SecondaryButton } from '../components/ui'
+import { EyebrowLabel, IconButton, LoadingScreen, PrimaryButton } from '../components/ui'
 
 function PickLook() {
   const navigate = useNavigate()
@@ -28,47 +28,39 @@ function PickLook() {
       setPaper(state.paper as ValidPaper)
       setStickerSet(state.sticker_set as ValidStickerSet)
       setLoaded(true)
-      if (!state.can_customize_theme) {
-        const nextSlot = state.exposures.find((e) => !e.has_my_photo)?.slot_index ?? 0
-        navigate(`/capture?slot=${nextSlot}`, { replace: true })
-      }
     })
 
     return () => {
       cancelled = true
     }
-  }, [token, navigate])
+  }, [token])
 
   const submit = async () => {
     if (!token) return
     setBusy(true)
     try {
       const state = await boothApi.updateTheme(token, { look, paper, sticker_set: stickerSet })
-      const nextSlot = state.exposures.find((e) => !e.has_my_photo)?.slot_index ?? 0
-      navigate(`/capture?slot=${nextSlot}`)
+      const nextSlot = state.exposures.find((e) => !e.has_my_photo)?.slot_index
+      navigate(nextSlot === undefined ? '/today' : `/capture?slot=${nextSlot}`)
     } finally {
       setBusy(false)
     }
   }
 
   if (!loaded) {
-    return (
-      <main style={{ minHeight: '100svh', background: '#1C0F0D', color: 'rgba(240,227,200,.6)', padding: 52, fontFamily: 'Archivo' }}>
-        Loading…
-      </main>
-    )
+    return <LoadingScreen background="#1C0F0D" />
   }
 
   return (
     <main style={{ minHeight: '100svh', background: '#1C0F0D', padding: '52px 20px 32px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', color: '#F0E3C8', fontFamily: 'Archivo, system-ui, sans-serif' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <SecondaryButton onClick={() => navigate('/today')} style={{ width: 34, height: 34, padding: 0, borderRadius: 4 }}>←</SecondaryButton>
+        <IconButton onClick={() => navigate('/today')}>←</IconButton>
         <EyebrowLabel>Step 01 · pick your look</EyebrowLabel>
-        <div style={{ width: 34 }} />
+        <div style={{ width: 44 }} />
       </div>
 
       <h2 style={{ fontFamily: "'Bodoni Moda', serif", fontWeight: 700, fontSize: 32, lineHeight: 1.05, margin: '18px 0 6px' }}>Load the film.</h2>
-      <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: 'rgba(240,227,200,.5)' }}>Whoever shoots first sets the roll for the whole strip.</p>
+      <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: 'rgba(240,227,200,.5)' }}>Either of you can restyle the roll any time today.</p>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 11, marginTop: 20 }}>
         {VALID_LOOKS.map((name) => {
@@ -120,7 +112,7 @@ function PickLook() {
       </div>
 
       <div style={{ font: "700 9.5px Archivo", letterSpacing: '.22em', textTransform: 'uppercase', color: '#C08A2E', marginTop: 20 }}>Stickers</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 8, marginTop: 11 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8, marginTop: 11 }}>
         {VALID_STICKER_SETS.map((name) => {
           const on = stickerSet === name
           return (
