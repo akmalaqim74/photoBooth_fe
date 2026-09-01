@@ -67,16 +67,18 @@ function Today() {
 
   const goCta = () => {
     if (!state) return
-    const allShot = state.exposures.every((e) => e.has_my_photo)
-    if (allShot) return navigate('/strip')
+    // A slot with a closed window and no photo is missed, not blocking --
+    // skip past it to whichever later slot is still actually shootable.
+    const nothingLeftToShoot = state.exposures.every((e) => e.has_my_photo || e.is_missed)
+    if (nothingLeftToShoot) return navigate('/strip')
     if (!state.first_shot_user_id) return navigate('/pick')
-    const nextSlot = state.exposures.find((e) => !e.has_my_photo)?.slot_index ?? 0
+    const nextSlot = state.exposures.find((e) => !e.has_my_photo && !e.is_missed)?.slot_index ?? 0
     navigate(`/capture?slot=${nextSlot}`)
   }
 
   const sendTogetherInvite = async () => {
     if (!token || !state) return
-    const nextUnshot = state.exposures.find((e) => !e.has_my_photo)
+    const nextUnshot = state.exposures.find((e) => !e.has_my_photo && !e.is_missed)
     if (!nextUnshot) return
     setTogetherBusy(true)
     setTogetherMessage(null)
@@ -115,7 +117,7 @@ function Today() {
   if (error) return <ErrorScreen message={error} onRetry={load} />
   if (!state) return <LoadingScreen label="Getting today's roll…" />
 
-  const exposuresLeft = state.exposures.filter((e) => !e.has_my_photo).length
+  const exposuresLeft = state.exposures.filter((e) => !e.has_my_photo && !e.is_missed).length
   // Seat A is always on the left, seat B always on the right -- fixed
   // regardless of who's currently logged in, so the strip looks the same
   // physical object to both partners rather than rearranging per viewer.
@@ -125,7 +127,7 @@ function Today() {
   const leftName = mineOnLeft ? myName : partnerName
   const rightName = mineOnLeft ? partnerName : myName
 
-  const nextUnshot = state.exposures.find((e) => !e.has_my_photo)
+  const nextUnshot = state.exposures.find((e) => !e.has_my_photo && !e.is_missed)
   const canOfferTogether = Boolean(nextUnshot?.can_shoot_together) && !invite
   const inviteSlotLabel = invite ? state.exposures.find((e) => e.slot_index === invite.slot_index)?.label ?? 'exposure' : ''
   const isIncomingPending = Boolean(invite && !sentByMe && invite.status === 'pending')
@@ -181,12 +183,14 @@ function Today() {
               hasPartnerPhoto={exp.has_partner_photo}
               mineOnLeft={mineOnLeft}
               isLive={exp.is_live}
+              isMissed={exp.is_missed}
               look={state.look as ValidLook}
               paper={state.paper as ValidPaper}
               stickerSet={state.sticker_set as ValidStickerSet}
               stickerIndex={i}
               onClick={() => {
-                if (exp.has_my_photo && state.exposures.every((e) => e.has_my_photo)) navigate('/strip')
+                const nothingLeftToShoot = state.exposures.every((e) => e.has_my_photo || e.is_missed)
+                if (exp.has_my_photo && nothingLeftToShoot) navigate('/strip')
               }}
             />
           ))}

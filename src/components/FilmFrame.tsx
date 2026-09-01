@@ -24,6 +24,7 @@ interface FilmFrameProps {
    * who's looking at it. */
   mineOnLeft: boolean
   isLive?: boolean
+  isMissed?: boolean
   look: ValidLook
   paper: ValidPaper
   stickerSet: ValidStickerSet
@@ -40,6 +41,7 @@ export function FilmFrame({
   hasPartnerPhoto,
   mineOnLeft,
   isLive,
+  isMissed,
   look,
   paper,
   stickerSet,
@@ -117,13 +119,13 @@ export function FilmFrame({
     >
       {mineOnLeft ? (
         <>
-          <Half photo={myPhotoUrl} has={hasMyPhoto} placeholder={isLive ? 'your seat' : '—'} />
+          <Half photo={myPhotoUrl} has={hasMyPhoto} placeholder={isMissed ? 'missed' : isLive ? 'your seat' : '—'} />
           <Half photo={partnerPhotoUrl} has={hasPartnerPhoto} placeholder="waiting" />
         </>
       ) : (
         <>
           <Half photo={partnerPhotoUrl} has={hasPartnerPhoto} placeholder="waiting" />
-          <Half photo={myPhotoUrl} has={hasMyPhoto} placeholder={isLive ? 'your seat' : '—'} />
+          <Half photo={myPhotoUrl} has={hasMyPhoto} placeholder={isMissed ? 'missed' : isLive ? 'your seat' : '—'} />
         </>
       )}
 
